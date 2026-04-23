@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vote - Voting App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🗳️ Cast Your Vote</h1>
+            <nav>
+                <a href="/">Home</a>
+                <a href="/create">Create Poll</a>
+            </nav>
+        </header>
+
+        <main>
+            <div id="poll-container">
+                <div class="loading">Loading poll...</div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const pollId = window.location.pathname.split('/').pop();
+        let voterId = localStorage.getItem('voterId');
+        if (!voterId) {
+            voterId = 'user_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('voterId', voterId);
+        }
+
+        async function loadPoll() {
+            try {
+                const response = await fetch(`/api/polls/${pollId}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayPoll(data.data);
+                } else {
+                    showError(data.error || 'Poll not found');
+                }
+            } catch (error) {
+                showError('Error loading poll');
+            }
+        }
+
+        function displayPoll(poll) {
+            if (!poll.isActive && poll.isExpired()) {
+                showError('This poll has expired. View results instead.');
+                return;
+            }
+
+            const container = document.getElementById('poll-container');
+            container.innerHTML = `
+                <div class="poll-card large">
+                    <h2>${escapeHtml(poll.question)}</h2>
+                    <div class="poll-info">
+                        <span>Created: ${new Date(poll.createdAt).toLocaleDateString()}</span>
+                        <span>Expires: ${new Date(poll.expiresAt).toLocaleDateString()}</span>
+                    </div>
+                    <form id="vote-form">
+                        <div class="options-list">
+                            ${poll.options.map((option, index) => `
+                                <label class="option-label">
+                                    <input type="radio" name="option" value="${index}" required>
+                                    <span>${escapeHtml(option.text)}</span>
+                                </label>
+                            `).join('')}
+                        </div>
+                        <button type="submit" class="btn btn-primary">Submit Vote</button>
+                    </form>
+                    <a href="/results/${pollId}" class="btn btn-secondary">View Results</a>
+                </div>
+            `;
+
+            document.getElementById('vote-form').addEventListener('submit', submitVote);
+        }
+
+        async function submitVote(e) {
+            e.preventDefault();
+            
+            const selectedOption = document.querySelector('input[name="option"]:checked');
+            if (!selectedOption) {
+                alert('Please select an option');
+                return;
+            }
+
+            const optionIndex = selectedOption.value;
+
+            try {
+                const response = await fetch(`/api/votes/${pollId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ optionIndex, voterId })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('Vote recorded successfully!');
+                    window.location.href = `/results/${pollId}`;
+                } else {
+                    alert(data.error || 'Error recording vote');
+                }
+            } catch (error) {
+                alert('Error submitting vote');
+            }
+        }
+
+        function showError(message) {
+            const container = document.getElementById('poll-container');
+            container.innerHTML = `
+                <div class="error-message">
+                    <h3>Error</h3>
+                    <p>${message}</p>
+                    <a href="/" class="btn btn-primary">Back to Home</a>
+                </div>
+            `;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        loadPoll();
+    </script>
+</body>
+</html>
