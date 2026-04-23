@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voting App - Home</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🗳️ Voting App</h1>
+            <nav>
+                <a href="/" class="active">Home</a>
+                <a href="/create">Create Poll</a>
+            </nav>
+        </header>
+
+        <main>
+            <section class="polls-section">
+                <h2>Active Polls</h2>
+                <div id="polls-list" class="polls-grid">
+                    <div class="loading">Loading polls...</div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        // Load polls on page load
+        document.addEventListener('DOMContentLoaded', loadPolls);
+
+        async function loadPolls() {
+            try {
+                const response = await fetch('/api/polls');
+                const data = await response.json();
+                
+                if (data.success && data.data.length > 0) {
+                    displayPolls(data.data);
+                } else {
+                    document.getElementById('polls-list').innerHTML = 
+                        '<div class="no-polls">No active polls available. <a href="/create">Create one!</a></div>';
+                }
+            } catch (error) {
+                console.error('Error loading polls:', error);
+                document.getElementById('polls-list').innerHTML = 
+                    '<div class="error">Error loading polls. Please try again later.</div>';
+            }
+        }
+
+        function displayPolls(polls) {
+            const pollsList = document.getElementById('polls-list');
+            pollsList.innerHTML = polls.map(poll => `
+                <div class="poll-card">
+                    <h3>${escapeHtml(poll.question)}</h3>
+                    <div class="poll-stats">
+                        <span>📊 ${poll.options.length} options</span>
+                        <span>✅ ${poll.totalVotes} votes</span>
+                    </div>
+                    <div class="poll-buttons">
+                        <a href="/poll/${poll._id}" class="btn btn-primary">Vote Now</a>
+                        <a href="/results/${poll._id}" class="btn btn-secondary">View Results</a>
+                    </div>
+                    <small>Created: ${new Date(poll.createdAt).toLocaleDateString()}</small>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
