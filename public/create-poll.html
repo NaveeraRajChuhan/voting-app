@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Poll - Voting App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🗳️ Create New Poll</h1>
+            <nav>
+                <a href="/">Home</a>
+                <a href="/create" class="active">Create Poll</a>
+            </nav>
+        </header>
+
+        <main>
+            <form id="create-poll-form" class="poll-form">
+                <div class="form-group">
+                    <label for="question">Poll Question *</label>
+                    <input type="text" id="question" name="question" required 
+                           placeholder="Enter your question here..." maxlength="200">
+                </div>
+
+                <div class="form-group">
+                    <label>Options * (minimum 2 options)</label>
+                    <div id="options-container">
+                        <input type="text" class="option-input" placeholder="Option 1" required>
+                        <input type="text" class="option-input" placeholder="Option 2" required>
+                    </div>
+                    <button type="button" id="add-option" class="btn-secondary">+ Add Option</button>
+                </div>
+
+                <div class="form-group">
+                    <label for="createdBy">Your Name (optional)</label>
+                    <input type="text" id="createdBy" name="createdBy" placeholder="Anonymous">
+                </div>
+
+                <button type="submit" class="btn btn-primary">Create Poll</button>
+            </form>
+
+            <div id="message" class="message"></div>
+        </main>
+    </div>
+
+    <script>
+        const form = document.getElementById('create-poll-form');
+        const optionsContainer = document.getElementById('options-container');
+        const addOptionBtn = document.getElementById('add-option');
+
+        addOptionBtn.addEventListener('click', () => {
+            const optionCount = optionsContainer.children.length;
+            if (optionCount < 10) {
+                const newInput = document.createElement('input');
+                newInput.type = 'text';
+                newInput.className = 'option-input';
+                newInput.placeholder = `Option ${optionCount + 1}`;
+                optionsContainer.appendChild(newInput);
+            } else {
+                showMessage('Maximum 10 options allowed', 'error');
+            }
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const question = document.getElementById('question').value;
+            const createdBy = document.getElementById('createdBy').value;
+            const optionInputs = document.querySelectorAll('.option-input');
+            const options = Array.from(optionInputs)
+                .map(input => input.value.trim())
+                .filter(opt => opt !== '');
+
+            if (options.length < 2) {
+                showMessage('Please provide at least 2 options', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/polls', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ question, options, createdBy })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showMessage('Poll created successfully!', 'success');
+                    setTimeout(() => {
+                        window.location.href = `/poll/${data.data._id}`;
+                    }, 1500);
+                } else {
+                    showMessage(data.error || 'Error creating poll', 'error');
+                }
+            } catch (error) {
+                showMessage('Error creating poll. Please try again.', 'error');
+            }
+        });
+
+        function showMessage(msg, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.textContent = msg;
+            messageDiv.className = `message ${type}`;
+            setTimeout(() => {
+                messageDiv.textContent = '';
+                messageDiv.className = 'message';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
